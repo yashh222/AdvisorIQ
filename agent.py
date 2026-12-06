@@ -1,20 +1,16 @@
-
 import logging
 from pathlib import Path
 
 import pandas as pd
-
 from langchain.agents import create_agent
 from langchain.agents.middleware import ModelFallbackMiddleware
 from langchain_core.tools import Tool
-
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 
-from rag import get_retriever
 from checker import flag_transactions
 from guardrails import make_safe
-
+from rag import get_retriever
 
 # --------------------------------------------------
 # LOGGING
@@ -43,9 +39,7 @@ groq_llm = ChatGroq(
 )
 
 # Fallback middleware
-fallback_middleware = ModelFallbackMiddleware(
-    groq_llm
-)
+fallback_middleware = ModelFallbackMiddleware(groq_llm)
 
 
 # --------------------------------------------------
@@ -69,6 +63,7 @@ CURRENT_UPLOAD_PATH = DEFAULT_UPLOAD_PATH
 # TOOL 1: MARKET DATA
 # --------------------------------------------------
 
+
 def market_data(ticker: str) -> str:
     import yfinance as yf
 
@@ -84,15 +79,13 @@ def market_data(ticker: str) -> str:
 
     change = (price - month_ago) / month_ago * 100
 
-    return (
-        f"{ticker}: latest price ${price:.2f}, "
-        f"1-month change {change:+.1f}%."
-    )
+    return f"{ticker}: latest price ${price:.2f}, 1-month change {change:+.1f}%."
 
 
 # --------------------------------------------------
 # TOOL 2: RAG RESEARCH
 # --------------------------------------------------
+
 
 def research(query: str) -> str:
 
@@ -101,15 +94,13 @@ def research(query: str) -> str:
     if not hits:
         return "No relevant documents found."
 
-    return "\n\n".join(
-        f"[source] {doc.page_content}"
-        for doc in hits
-    )
+    return "\n\n".join(f"[source] {doc.page_content}" for doc in hits)
 
 
 # --------------------------------------------------
 # TOOL 3: TRANSACTION CHECKER
 # --------------------------------------------------
+
 
 def check_uploaded(_input: str) -> str:
 
@@ -124,10 +115,7 @@ def check_uploaded(_input: str) -> str:
         if flagged.empty:
             return "No suspicious transactions found."
 
-        return (
-            "Suspicious transactions:\n"
-            + flagged.to_string(index=False)
-        )
+        return "Suspicious transactions:\n" + flagged.to_string(index=False)
 
     except Exception:
         logger.exception("Transaction checker failed.")
@@ -139,7 +127,6 @@ def check_uploaded(_input: str) -> str:
 # --------------------------------------------------
 
 TOOLS = [
-
     Tool(
         name="MarketData",
         func=market_data,
@@ -148,7 +135,6 @@ TOOLS = [
             "for a stock ticker like AAPL."
         ),
     ),
-
     Tool(
         name="Research",
         func=research,
@@ -157,7 +143,6 @@ TOOLS = [
             "about companies, markets, and financial topics."
         ),
     ),
-
     Tool(
         name="CheckTransactions",
         func=check_uploaded,
@@ -168,7 +153,6 @@ TOOLS = [
             "uploaded transactions or suspicious activity."
         ),
     ),
-
 ]
 
 
@@ -211,17 +195,16 @@ agent = create_agent(
 # RESPONSE NORMALIZATION
 # --------------------------------------------------
 
+
 def extract_text(content) -> str:
 
     if isinstance(content, str):
         return content.strip()
 
     if isinstance(content, list):
-
         text_parts = []
 
         for block in content:
-
             if isinstance(block, dict):
                 if block.get("type") == "text":
                     text_parts.append(block.get("text", ""))
@@ -241,15 +224,12 @@ def extract_text(content) -> str:
 # MAIN FUNCTION
 # --------------------------------------------------
 
-def run_advisor(
-    question: str,
-    csv_path: str | None = None
-) -> str:
+
+def run_advisor(question: str, csv_path: str | None = None) -> str:
 
     global CURRENT_UPLOAD_PATH
 
     try:
-
         if not question or not question.strip():
             return "Please enter a question."
 
@@ -264,14 +244,7 @@ def run_advisor(
 
         # Execute agent
         result = agent.invoke(
-            {
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": question.strip()
-                    }
-                ]
-            }
+            {"messages": [{"role": "user", "content": question.strip()}]}
         )
 
         messages = result.get("messages", [])
@@ -293,10 +266,7 @@ def run_advisor(
         if not answer:
             raise RuntimeError("Final AI response is empty.")
 
-        logger.info(
-            "Final AI response extracted successfully. Length: %d",
-            len(answer)
-        )
+        logger.info("Final AI response extracted successfully. Length: %d", len(answer))
 
         # Extract research sources for guardrails
         sources = [
@@ -309,10 +279,7 @@ def run_advisor(
         # Apply output guardrails
         safe_answer = make_safe(answer, sources)
 
-        logger.info(
-            "Guardrail output type: %s",
-            type(safe_answer).__name__
-        )
+        logger.info("Guardrail output type: %s", type(safe_answer).__name__)
 
         # Normalize guardrail output for Gradio
         safe_answer = extract_text(safe_answer)
@@ -329,7 +296,6 @@ def run_advisor(
         return safe_answer
 
     except Exception:
-
         logger.exception("AdvisorIQ agent execution failed.")
 
         return (

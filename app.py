@@ -1,7 +1,6 @@
-
+import logging
 import os
 import tempfile
-import logging
 
 from dotenv import load_dotenv
 
@@ -11,7 +10,6 @@ import gradio as gr
 
 from agent import run_advisor
 from guardrails import redact_pii
-
 
 # --------------------------------------------------
 # LOGGING
@@ -25,6 +23,7 @@ logger = logging.getLogger(__name__)
 # MAIN FUNCTION
 # --------------------------------------------------
 
+
 def advise(question: str, csv_file) -> str:
 
     if not question or not question.strip():
@@ -33,14 +32,10 @@ def advise(question: str, csv_file) -> str:
     csv_path = None
 
     try:
-
         # Process uploaded CSV
         if csv_file is not None:
-
             uploaded_path = (
-                csv_file
-                if isinstance(csv_file, (str, os.PathLike))
-                else csv_file.name
+                csv_file if isinstance(csv_file, (str, os.PathLike)) else csv_file.name
             )
 
             with open(uploaded_path, "r", encoding="utf-8-sig") as file:
@@ -51,36 +46,25 @@ def advise(question: str, csv_file) -> str:
 
             # Create temporary CSV
             with tempfile.NamedTemporaryFile(
-                mode="w",
-                suffix=".csv",
-                delete=False,
-                encoding="utf-8",
-                newline=""
+                mode="w", suffix=".csv", delete=False, encoding="utf-8", newline=""
             ) as temp_file:
-
                 temp_file.write(cleaned_content)
                 csv_path = temp_file.name
 
         logger.info("Sending request to AdvisorIQ.")
 
         # Run AI agent
-        response = run_advisor(
-            question.strip(),
-            csv_path
-        )
+        response = run_advisor(question.strip(), csv_path)
 
         # Normalize response
         if isinstance(response, list):
-
             response = "\n".join(
                 item.get("text", "")
                 for item in response
-                if isinstance(item, dict)
-                and item.get("type") == "text"
+                if isinstance(item, dict) and item.get("type") == "text"
             )
 
         elif isinstance(response, dict):
-
             response = response.get("text", str(response))
 
         response = str(response).strip()
@@ -94,7 +78,6 @@ def advise(question: str, csv_file) -> str:
         return response
 
     except Exception:
-
         logger.exception("Gradio request failed.")
 
         return (
@@ -104,10 +87,8 @@ def advise(question: str, csv_file) -> str:
         )
 
     finally:
-
         # Clean up temporary CSV
         if csv_path and os.path.exists(csv_path):
-
             try:
                 os.remove(csv_path)
 
@@ -258,37 +239,27 @@ button.primary {
 with gr.Blocks(
     title="AdvisorIQ | Wealth Management Copilot",
     css=custom_css,
-    theme=gr.themes.Soft()
+    theme=gr.themes.Soft(),
 ) as demo:
-
     # Header
-    gr.HTML(
-        """
+    gr.HTML("""
         <div class="main-header">
             <h1>AdvisorIQ</h1>
             <p>Your intelligent wealth management assistant</p>
         </div>
-        """
-    )
+        """)
 
-    gr.Markdown(
-        """
+    gr.Markdown("""
         <div class="intro-text">
             Analyze financial data, research companies,
             and identify potentially suspicious transactions.
         </div>
-        """
-    )
+        """)
 
     with gr.Row(equal_height=True, variant="panel"):
-
         # LEFT: USER INPUT
         with gr.Column(scale=5, min_width=280):
-
-            gr.Markdown(
-                "### Ask your question",
-                elem_classes=["section-title"]
-            )
+            gr.Markdown("### Ask your question", elem_classes=["section-title"])
 
             question = gr.Textbox(
                 placeholder=(
@@ -298,40 +269,28 @@ with gr.Blocks(
                 lines=5,
                 max_lines=8,
                 show_label=False,
-                elem_classes=["question-input"]
+                elem_classes=["question-input"],
             )
 
-            gr.Markdown(
-                "### Upload transactions"
-            )
+            gr.Markdown("### Upload transactions")
 
             csv_file = gr.File(
                 label="Choose a CSV file (optional)",
                 file_types=[".csv"],
-                type="filepath"
+                type="filepath",
             )
 
-            submit = gr.Button(
-                "Analyze",
-                variant="primary",
-                size="lg"
-            )
+            submit = gr.Button("Analyze", variant="primary", size="lg")
 
-            gr.Markdown(
-                """
+            gr.Markdown("""
                 <div style="font-size:12px; opacity:0.6; margin-top:5px;">
                     Upload a CSV file when you need transaction analysis.
                 </div>
-                """
-            )
+                """)
 
         # RIGHT: AI OUTPUT
         with gr.Column(scale=7, min_width=300):
-
-            gr.Markdown(
-                "### Analysis results",
-                elem_classes=["section-title"]
-            )
+            gr.Markdown("### Analysis results", elem_classes=["section-title"])
 
             output = gr.Markdown(
                 value=(
@@ -339,53 +298,34 @@ with gr.Blocks(
                     "Your financial analysis will appear here.\n\n"
                     "Enter a question and click **Analyze** to get started."
                 ),
-                elem_classes=["analysis-panel"]
+                elem_classes=["analysis-panel"],
             )
 
     # Example questions
-    gr.Markdown(
-        "### Try asking",
-        elem_classes=["examples-area"]
-    )
+    gr.Markdown("### Try asking", elem_classes=["examples-area"])
 
     gr.Examples(
         examples=[
-            [
-                "Analyze my uploaded transactions and identify suspicious activity."
-            ],
-            [
-                "What are the main risks of investing in technology stocks?"
-            ],
-            [
-                "Give me the latest available market trend for AAPL."
-            ],
+            ["Analyze my uploaded transactions and identify suspicious activity."],
+            ["What are the main risks of investing in technology stocks?"],
+            ["Give me the latest available market trend for AAPL."],
         ],
-        inputs=question
+        inputs=question,
     )
 
     # Footer
-    gr.HTML(
-        """
+    gr.HTML("""
         <div class="footer-note">
             AdvisorIQ · AI-powered financial insights
             <br>
             Educational purposes only. Not financial advice.
         </div>
-        """
-    )
+        """)
 
     # Actions
-    submit.click(
-        fn=advise,
-        inputs=[question, csv_file],
-        outputs=output
-    )
+    submit.click(fn=advise, inputs=[question, csv_file], outputs=output)
 
-    question.submit(
-        fn=advise,
-        inputs=[question, csv_file],
-        outputs=output
-    )
+    question.submit(fn=advise, inputs=[question, csv_file], outputs=output)
 
 
 # --------------------------------------------------
@@ -393,16 +333,6 @@ with gr.Blocks(
 # --------------------------------------------------
 
 if __name__ == "__main__":
+    port = int(os.environ.get("PORT", os.environ.get("GRADIO_SERVER_PORT", "7860")))
 
-    port = int(
-        os.environ.get(
-            "PORT",
-            os.environ.get("GRADIO_SERVER_PORT", 7860)
-        )
-    )
-
-    demo.launch(
-        server_name="0.0.0.0",
-        server_port=port,
-        show_error=True
-    )
+    demo.launch(server_name="0.0.0.0", server_port=port, show_error=True)
